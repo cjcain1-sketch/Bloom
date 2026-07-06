@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Bloom2",
-    "slug": "Bloom2",
+    "name": "Bloom",
+    "slug": "bloom",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "bloom2",
+    "scheme": "bloom",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
