@@ -9,22 +9,62 @@ import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: '#12312A',
+    background: '#F7F2EA',
+    backgroundElement: '#FCF8F2',
+    backgroundSelected: '#E2F1EA',
+    cardBorder: '#D9E5DE',
+    buttonBackground: '#0C5F4F',
+    buttonBorder: '#083D34',
+    buttonText: '#FFFFFF',
+    primaryButtonBackground: '#0C5F4F',
+    primaryButtonBorder: '#083D34',
+    primaryButtonText: '#FFFFFF',
+    secondaryButtonBackground: '#FCF8F2',
+    secondaryButtonBorder: '#0C5F4F',
+    secondaryButtonText: '#0A3F35',
+    emergencyButtonBackground: '#B42318',
+    emergencyButtonBorder: '#7A1A13',
+    emergencyButtonText: '#FFFFFF',
+    textSecondary: '#516A63',
+    iconBackground: '#E7F1EA',
+    badgeBackground: '#E6ECE7',
+    badgeText: '#0C5F4F',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
+    text: '#F2F2F2',
+    background: '#111216',
+    backgroundElement: '#1F242A',
+    backgroundSelected: '#2C323A',
+    cardBorder: '#2E353D',
+    buttonBackground: '#389081',
+    buttonBorder: '#1D5C4F',
+    buttonText: '#FFFFFF',
+    primaryButtonBackground: '#389081',
+    primaryButtonBorder: '#1D5C4F',
+    primaryButtonText: '#FFFFFF',
+    secondaryButtonBackground: '#1F242A',
+    secondaryButtonBorder: '#389081',
+    secondaryButtonText: '#E9F4EF',
+    emergencyButtonBackground: '#D2484A',
+    emergencyButtonBorder: '#8D2124',
+    emergencyButtonText: '#FFFFFF',
     textSecondary: '#B0B4BA',
+    iconBackground: '#283335',
+    badgeBackground: '#3B4A54',
+    badgeText: '#D5E6DE',
   },
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+export type AppearanceMode = 'light' | 'dark';
+export type TextSize = 'small' | 'medium' | 'large';
+
+export const TextSizeScale: Record<TextSize, number> = {
+  small: 0.88,
+  medium: 1,
+  large: 1.16,
+};
 
 export const Fonts = Platform.select({
   ios: {

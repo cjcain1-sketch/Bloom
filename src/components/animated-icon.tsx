@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useState } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -16,35 +16,40 @@ export function AnimatedSplashOverlay() {
 
   const splashKeyframe = new Keyframe({
     0: {
-      transform: [{ scale: 1 }],
-      opacity: 1,
+      opacity: 0,
+      transform: [{ scale: 0.96 }],
     },
     20: {
       opacity: 1,
+      transform: [{ scale: 1 }],
     },
-    70: {
-      opacity: 0,
-      easing: Easing.elastic(0.7),
+    85: {
+      opacity: 1,
+      transform: [{ scale: 1 }],
     },
     100: {
       opacity: 0,
-      transform: [{ scale: 1 }],
-      easing: Easing.elastic(0.7),
+      transform: [{ scale: 0.96 }],
     },
   });
 
-  const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;
+  const splashContent = (
+    <View style={styles.splashContent}>
+      <Image style={styles.logoImage} source={require('@/assets/images/bloom-leaf-logo.png')} />
+      <Text style={styles.splashText}>Bloom</Text>
+    </View>
+  );
 
   return animate ? (
     <Animated.View
-      entering={splashKeyframe.duration(DURATION).withCallback((finished) => {
+      entering={splashKeyframe.duration(1800).withCallback((finished) => {
         'worklet';
         if (finished) {
           scheduleOnRN(setVisible, false);
         }
       })}
       style={styles.splashOverlay}>
-      {image}
+      {splashContent}
     </Animated.View>
   ) : (
     <View
@@ -54,7 +59,7 @@ export function AnimatedSplashOverlay() {
         });
       }}
       style={styles.splashOverlay}>
-      {image}
+      {splashContent}
     </View>
   );
 }
@@ -99,12 +104,12 @@ export function AnimatedIcon() {
   return (
     <View style={styles.iconContainer}>
       <Animated.View entering={glowKeyframe.duration(60 * 1000 * 4)} style={styles.glow}>
-        <Image style={styles.glow} source={require('@/assets/images/logo-glow.png')} />
+        <Image style={styles.glow} source={require('@/assets/images/bloom-leaf-logo.png')} />
       </Animated.View>
 
       <Animated.View entering={keyframe.duration(DURATION)} style={styles.background} />
       <Animated.View style={styles.imageContainer} entering={logoKeyframe.duration(DURATION)}>
-        <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />
+        <Image style={styles.image} source={require('@/assets/images/bloom-leaf-logo.png')} />
       </Animated.View>
     </View>
   );
@@ -138,9 +143,24 @@ const styles = StyleSheet.create({
     height: 128,
     position: 'absolute',
   },
+  splashContent: {
+    alignItems: 'center',
+    gap: 16,
+  },
+  logoImage: {
+    width: 92,
+    height: 92,
+    marginBottom: 12,
+  },
+  splashText: {
+    color: '#12312A',
+    fontSize: 34,
+    fontWeight: '800',
+    letterSpacing: 0.4,
+  },
   splashOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#208AEF',
+    backgroundColor: '#F7FAF7',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,
