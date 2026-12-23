@@ -1,705 +1,267 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
-import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
 
-import { StaggeredCard } from '@/components/animated-card';
-import { useSettings } from '@/context/settings';
-import { scaledFont } from '@/hooks/use-styles';
-import { useTheme } from '@/hooks/use-theme';
+import { AppText } from '@/components/ui/app-text';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { ConfirmDialog, Dialog, NoticeDialog } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Field } from '@/components/ui/field';
+import { Screen } from '@/components/ui/screen';
+import { StaggeredCard } from '@/components/ui/staggered-card';
+import { Space } from '@/constants/theme';
+import { useTheme } from '@/context/settings';
+import { usePersistentState } from '@/hooks/use-persistent-state';
+import {
+  CONTACTS_STORAGE_KEY,
+  createId,
+  getInitials,
+  migrateLegacyContacts,
+  parseContacts,
+  toDialNumber,
+  type Contact,
+} from '@/lib/contacts';
 
-const FAMILY_CONTACTS_STORAGE_KEY = '@bloom:familyContacts';
+type Draft = Omit<Contact, 'id'>;
+type FormErrors = { name?: string; phoneNumber?: string };
 
-type Contact = {
-  name: string;
-  initials: string;
-  relationship: string;
-  phoneNumber: string;
-};
-
-const defaultContacts: Contact[] = [
-  {
-    name: 'Grandma',
-    initials: 'G',
-    relationship: 'Grandmother',
-    phoneNumber: '555-0101',
-  },
-  {
-    name: 'Dad',
-    initials: 'D',
-    relationship: 'Father',
-    phoneNumber: '555-0102',
-  },
-  {
-    name: 'Sarah',
-    initials: 'S',
-    relationship: 'Sister',
-    phoneNumber: '555-0103',
-  },
-];
+const emptyDraft: Draft = { name: '', relationship: '', phoneNumber: '' };
 
 function ContactCard({
   contact,
-  contactIndex,
+  onCall,
   onEdit,
-  onDelete,
 }: {
   contact: Contact;
-  contactIndex: number;
-  onEdit: (contact: Contact) => void;
-  onDelete: (contact: Contact, contactIndex: number) => void;
+  onCall: () => void;
+  onEdit: () => void;
 }) {
   const theme = useTheme();
-  const { textScale } = useSettings();
 
   return (
-    <View
-      accessibilityLabel={`${contact.name}, ${contact.relationship}`}
-      style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.cardBorder }]}>
-      <View style={styles.identityRow}>
+    <Card>
+      <View style={styles.identity}>
         <View
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[styles.avatar, { backgroundColor: theme.iconBackground, borderColor: theme.buttonBorder }]}> 
-          <Text
-            maxFontSizeMultiplier={1.2}
-            style={[styles.avatarText, { color: theme.text }]}> 
-            {contact.initials}
-          </Text>
+          style={[styles.avatar, { backgroundColor: theme.iconBackground, borderColor: theme.primaryBorder }]}>
+          <AppText variant="heading">{getInitials(contact.name)}</AppText>
         </View>
-
-        <View style={styles.contactText}>
-          <Text
-            maxFontSizeMultiplier={1.4}
-            style={[styles.name, { color: theme.text, fontSize: scaledFont(32, textScale), lineHeight: scaledFont(38, textScale) }]}>
-            {contact.name}
-          </Text>
-          <Text
-            maxFontSizeMultiplier={1.4}
-            style={[styles.relationship, { color: theme.textSecondary, fontSize: scaledFont(22, textScale), lineHeight: scaledFont(30, textScale) }]}>
-            {contact.relationship}
-          </Text>
+        <View style={styles.identityText}>
+          <AppText variant="heading">{contact.name}</AppText>
+          {contact.relationship ? <AppText color="textSecondary">{contact.relationship}</AppText> : null}
         </View>
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Call ${contact.name}`}
-        accessibilityHint={`Starts a call with ${contact.name}.`}
-        onPress={() => {
-          const phoneNumber = contact.phoneNumber.trim();
-
-          if (!phoneNumber) {
-            Alert.alert('Phone number needed', `${contact.name} needs a valid phone number before you can call.`);
-            return;
-          }
-
-          Linking.openURL(`tel:${phoneNumber}`).catch(() => {
-            Alert.alert('Unable to make call', 'The phone dialer could not be opened. Please try again.');
-          });
-        }}
-        style={({ pressed }) => [
-          styles.callButton,
-          {
-            backgroundColor: theme.buttonBackground,
-            borderColor: theme.buttonBorder,
-          },
-          pressed && styles.pressed,
-        ]}>
-        <SymbolView
-          name={{ ios: 'phone', android: 'call', web: 'phone' }}
-          size={26}
-          tintColor={theme.buttonText}
-        />
-        <Text
-          maxFontSizeMultiplier={1.3}
-          style={[styles.callButtonText, { color: theme.buttonText, fontSize: scaledFont(26, textScale), lineHeight: scaledFont(32, textScale) }]}>
-          Call
-        </Text>
-      </Pressable>
-
-      <Pressable
-        accessibilityRole="button"
+      <Button
+        label={`Call ${contact.name}`}
+        icon="call"
+        hint={`Starts a phone call to ${contact.name}.`}
+        onPress={onCall}
+      />
+      <Button
+        label="Edit"
         accessibilityLabel={`Edit ${contact.name}`}
-        accessibilityHint={`Edit ${contact.name}.`}
-        onPress={() => onEdit(contact)}
-        style={({ pressed }) => [
-          styles.editButton,
-          {
-            backgroundColor: theme.secondaryButtonBackground,
-            borderColor: theme.secondaryButtonBorder,
-          },
-          pressed && styles.buttonPressed,
-        ]}>
-        <Text
-          maxFontSizeMultiplier={1.3}
-          style={[styles.editButtonText, { color: theme.secondaryButtonText, fontSize: scaledFont(24, textScale), lineHeight: scaledFont(30, textScale) }]}> 
-          Edit
-        </Text>
-      </Pressable>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Delete ${contact.name}`}
-        accessibilityHint={`Delete ${contact.name}.`}
-        onPress={() => onDelete(contact, contactIndex)}
-        style={({ pressed }) => [
-          styles.deleteButton,
-          { backgroundColor: theme.emergencyButtonBackground, borderColor: theme.emergencyButtonBorder },
-          pressed && styles.buttonPressed,
-        ]}>
-        <Text
-          maxFontSizeMultiplier={1.3}
-          style={[styles.deleteButtonText, { color: theme.emergencyButtonText, fontSize: scaledFont(24, textScale), lineHeight: scaledFont(30, textScale) }]}> 
-          Delete Contact
-        </Text>
-      </Pressable>
-    </View>
+        icon="edit"
+        variant="secondary"
+        size="medium"
+        onPress={onEdit}
+      />
+    </Card>
   );
 }
 
 export default function FamilyScreen() {
-  const theme = useTheme();
-  const { textScale } = useSettings();
-  const [contacts, setContacts] = useState<Contact[]>(defaultContacts);
-  const [isAddContactModalVisible, setIsAddContactModalVisible] = useState(false);
-  const [editingContact, setEditingContact] = useState<Contact | null>(null);
-  const [name, setName] = useState('');
-  const [relationship, setRelationship] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
+  const {
+    value: contacts,
+    setValue: setContacts,
+    loaded,
+    saveError,
+  } = usePersistentState<Contact[]>(CONTACTS_STORAGE_KEY, [], {
+    parse: parseContacts,
+    migrate: migrateLegacyContacts,
+  });
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const stored = await AsyncStorage.getItem(FAMILY_CONTACTS_STORAGE_KEY);
+  // 'new' while adding, a contact's id while editing, null when the form is closed.
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [deleting, setDeleting] = useState<Contact | null>(null);
+  const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
 
-        if (stored) {
-          try {
-            const parsed = JSON.parse(stored) as Contact[];
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setContacts(parsed);
-              return;
-            }
-          } catch (parseError) {
-            console.error('Failed to parse saved family contacts:', parseError);
-          }
-        }
+  const sortedContacts = [...contacts].sort((a, b) => a.name.localeCompare(b.name));
 
-        setContacts(defaultContacts);
-        await AsyncStorage.setItem(FAMILY_CONTACTS_STORAGE_KEY, JSON.stringify(defaultContacts));
-      } catch (error) {
-        console.error('Failed to load family contacts:', error);
-        setContacts(defaultContacts);
-      }
-    })();
-  }, []);
+  const openAdd = () => {
+    setDraft(emptyDraft);
+    setErrors({});
+    setEditing('new');
+  };
 
-  useEffect(() => {
-    (async () => {
-      try {
-        await AsyncStorage.setItem(FAMILY_CONTACTS_STORAGE_KEY, JSON.stringify(contacts));
-      } catch (error) {
-        console.error('Failed to save family contacts:', error);
-      }
-    })();
-  }, [contacts]);
+  const openEdit = (contact: Contact) => {
+    setDraft({ name: contact.name, relationship: contact.relationship, phoneNumber: contact.phoneNumber });
+    setErrors({});
+    setEditing(contact.id);
+  };
 
-  const handleSaveContact = () => {
-    if (editingContact) {
-      Alert.alert('Edit Contact', 'Editing is not available yet.');
+  const closeForm = () => setEditing(null);
+
+  const updateDraft = (key: keyof Draft, value: string) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+    if (key !== 'relationship') setErrors((current) => ({ ...current, [key]: undefined }));
+  };
+
+  const handleSave = () => {
+    const name = draft.name.trim();
+    const relationship = draft.relationship.trim();
+    const phoneNumber = draft.phoneNumber.trim();
+    const nextErrors: FormErrors = {};
+
+    if (!name) nextErrors.name = 'Please enter a name.';
+    if (!phoneNumber) {
+      nextErrors.phoneNumber = 'Please enter a phone number.';
+    } else if (toDialNumber(phoneNumber).replace(/\D/g, '').length < 3) {
+      nextErrors.phoneNumber = 'That phone number looks too short.';
+    }
+
+    if (nextErrors.name || nextErrors.phoneNumber) {
+      setErrors(nextErrors);
       return;
     }
 
-    const trimmedName = name.trim();
-    const trimmedRelationship = relationship.trim();
-    const trimmedPhoneNumber = phoneNumber.trim();
-
-    if (!trimmedName) {
-      Alert.alert('Name needed', 'Please enter a name for this contact.');
-      return;
+    if (editing === 'new') {
+      setContacts((current) => [...current, { id: createId(), name, relationship, phoneNumber }]);
+    } else {
+      setContacts((current) =>
+        current.map((contact) => (contact.id === editing ? { ...contact, name, relationship, phoneNumber } : contact)),
+      );
     }
 
-    if (!trimmedPhoneNumber) {
-      Alert.alert('Phone number needed', 'Please enter a phone number for this contact.');
-      return;
+    closeForm();
+  };
+
+  const handleCall = (contact: Contact) => {
+    Linking.openURL(`tel:${toDialNumber(contact.phoneNumber)}`).catch(() => {
+      setNotice({
+        title: 'Could not start the call',
+        message: 'The phone could not be opened. Please try again.',
+      });
+    });
+  };
+
+  const askToDelete = () => {
+    const contact = contacts.find((item) => item.id === editing);
+    if (!contact) return;
+    // Close the form first: two pop-ups cannot be open at the same time.
+    setEditing(null);
+    setDeleting(contact);
+  };
+
+  const confirmDelete = () => {
+    if (deleting) {
+      setContacts((current) => current.filter((contact) => contact.id !== deleting.id));
     }
-
-    const nameParts = trimmedName.split(/\s+/);
-    const initials = nameParts.length === 1
-      ? nameParts[0][0].toUpperCase()
-      : `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`.toUpperCase();
-
-    setContacts((currentContacts) => [
-      ...currentContacts,
-      {
-        name: trimmedName,
-        initials,
-        relationship: trimmedRelationship,
-        phoneNumber: trimmedPhoneNumber,
-      },
-    ]);
-    setName('');
-    setRelationship('');
-    setPhoneNumber('');
-    setIsAddContactModalVisible(false);
-  };
-
-  const handleEditContact = (contact: Contact) => {
-    setEditingContact(contact);
-    setName(contact.name);
-    setRelationship(contact.relationship);
-    setPhoneNumber(contact.phoneNumber);
-    setIsAddContactModalVisible(true);
-  };
-
-  const handleDeleteContact = (_contactToDelete: Contact, contactIndex: number) => {
-    setContacts((currentContacts) => currentContacts.filter((_, index) => index !== contactIndex));
-  };
-
-  const handleOpenAddContact = () => {
-    setEditingContact(null);
-    setName('');
-    setRelationship('');
-    setPhoneNumber('');
-    setIsAddContactModalVisible(true);
-  };
-
-  const handleCloseContactModal = () => {
-    setEditingContact(null);
-    setIsAddContactModalVisible(false);
+    setDeleting(null);
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}> 
-      <ScrollView
-        style={[styles.scrollView, { backgroundColor: theme.background }]}
-        contentContainerStyle={styles.content}
-        bounces={false}
-        alwaysBounceVertical={false}>
-        <View style={styles.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            accessibilityHint="Return to the home screen."
-            onPress={() => router.push('/')}
-            style={({ pressed }) => [
-              styles.backButton,
-              {
-                backgroundColor: theme.secondaryButtonBackground,
-                borderColor: theme.secondaryButtonBorder,
-              },
-              pressed && styles.buttonPressed,
-            ]}>
-            <View style={styles.backButtonContent}>
-              <SymbolView
-                name={{ ios: 'chevron.left', android: 'arrow_back', web: 'arrow_left' }}
-                size={28}
-                tintColor={theme.secondaryButtonText}
-              />
-              <Text
-                maxFontSizeMultiplier={1.3}
-                style={[
-                  styles.backButtonText,
-                  { color: theme.secondaryButtonText, fontSize: scaledFont(28, textScale), lineHeight: scaledFont(34, textScale) },
-                ]}>
-                Back
-              </Text>
-            </View>
-          </Pressable>
+    <Screen title="Call Family" subtitle="Tap Call to phone someone." icon="family">
+      {saveError ? (
+        <AppText color="dangerText" accessibilityLiveRegion="polite">
+          Bloom could not save your changes. Please try again.
+        </AppText>
+      ) : null}
 
-          <View style={styles.titleRow}>
-            <SymbolView
-              name={{ ios: 'person.2', android: 'group', web: 'people' }}
-              size={24}
-              tintColor={theme.text}
-            />
-            <Text
-              accessibilityRole="header"
-              maxFontSizeMultiplier={1.4}
-              style={[styles.title, { color: theme.text, fontSize: scaledFont(56, textScale), lineHeight: scaledFont(62, textScale) }]}> 
-              Family
-            </Text>
-          </View>
-          <Text
-            maxFontSizeMultiplier={1.5}
-            style={[styles.subtitle, { color: theme.textSecondary, fontSize: scaledFont(25, textScale), lineHeight: scaledFont(34, textScale) }]}>
-            Choose someone to call.
-          </Text>
-        </View>
+      {loaded && sortedContacts.length === 0 ? (
+        <EmptyState
+          title="No one added yet"
+          message="Add a family member or friend, and you can call them with one tap."
+        />
+      ) : null}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add Family Contact"
-          accessibilityHint="Open the Add Family Contact flow."
-          onPress={handleOpenAddContact}
-          style={({ pressed }) => [
-            styles.addContactButton,
-            {
-              backgroundColor: theme.buttonBackground,
-              borderColor: theme.buttonBorder,
-            },
-            pressed && styles.buttonPressed,
-          ]}>
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={[styles.addContactButtonText, { color: theme.buttonText, fontSize: scaledFont(24, textScale), lineHeight: scaledFont(30, textScale) }]}> 
-            + Add Family Contact
-          </Text>
-        </Pressable>
+      {sortedContacts.map((contact, index) => (
+        <StaggeredCard key={contact.id} delay={index * 70}>
+          <ContactCard contact={contact} onCall={() => handleCall(contact)} onEdit={() => openEdit(contact)} />
+        </StaggeredCard>
+      ))}
 
-        <View style={styles.contacts} accessibilityLabel="Family contacts">
-          {contacts.map((contact, index) => (
-            <StaggeredCard key={contact.name} delay={index * 70}>
-              <ContactCard
-                contact={contact}
-                contactIndex={index}
-                onEdit={handleEditContact}
-                onDelete={handleDeleteContact}
-              />
-            </StaggeredCard>
-          ))}
-        </View>
-      </ScrollView>
+      <Button
+        label="Add Someone"
+        icon="add"
+        variant={sortedContacts.length === 0 ? 'primary' : 'secondary'}
+        hint="Opens a form to add a new person."
+        onPress={openAdd}
+      />
 
-      <Modal
-        animationType="fade"
-        transparent
-        visible={isAddContactModalVisible}
-        onRequestClose={handleCloseContactModal}>
-        <View style={styles.modalOverlay}>
-          <View
-            accessibilityViewIsModal
-            style={[styles.modalCard, { backgroundColor: theme.backgroundElement, borderColor: theme.cardBorder }]}> 
-            <Text
-              accessibilityRole="header"
-              style={[styles.modalTitle, { color: theme.text, fontSize: scaledFont(30, textScale), lineHeight: scaledFont(36, textScale) }]}> 
-              {editingContact ? 'Edit Family Contact' : 'Add Family Contact'}
-            </Text>
-            <View style={styles.modalField}>
-              <Text
-                style={[styles.modalFieldLabel, { color: theme.text, fontSize: scaledFont(22, textScale), lineHeight: scaledFont(28, textScale) }]}> 
-                Name
-              </Text>
-              <TextInput
-                accessibilityLabel="Name"
-                placeholder="Enter name"
-                placeholderTextColor={theme.textSecondary}
-                value={name}
-                onChangeText={setName}
-                style={[styles.modalInput, { color: theme.text, borderColor: theme.cardBorder, fontSize: scaledFont(22, textScale), lineHeight: scaledFont(28, textScale) }]}
-              />
-            </View>
-            <View style={styles.modalField}>
-              <Text
-                style={[styles.modalFieldLabel, { color: theme.text, fontSize: scaledFont(22, textScale), lineHeight: scaledFont(28, textScale) }]}> 
-                Relationship
-              </Text>
-              <TextInput
-                accessibilityLabel="Relationship"
-                placeholder="e.g. Daughter, Son, Sister"
-                placeholderTextColor={theme.textSecondary}
-                value={relationship}
-                onChangeText={setRelationship}
-                style={[styles.modalInput, { color: theme.text, borderColor: theme.cardBorder, fontSize: scaledFont(22, textScale), lineHeight: scaledFont(28, textScale) }]}
-              />
-            </View>
-            <View style={styles.modalField}>
-              <Text
-                style={[styles.modalFieldLabel, { color: theme.text, fontSize: scaledFont(22, textScale), lineHeight: scaledFont(28, textScale) }]}> 
-                Phone Number
-              </Text>
-              <TextInput
-                accessibilityLabel="Phone Number"
-                placeholder="Enter phone number"
-                placeholderTextColor={theme.textSecondary}
-                keyboardType="phone-pad"
-                value={phoneNumber}
-                onChangeText={setPhoneNumber}
-                style={[styles.modalInput, { color: theme.text, borderColor: theme.cardBorder, fontSize: scaledFont(22, textScale), lineHeight: scaledFont(28, textScale) }]}
-              />
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Save Contact"
-              accessibilityHint="Save this Family contact."
-              onPress={handleSaveContact}
-              style={({ pressed }) => [
-                styles.modalSaveButton,
-                { backgroundColor: theme.buttonBackground, borderColor: theme.buttonBorder },
-                pressed && styles.buttonPressed,
-              ]}>
-              <Text
-                style={[styles.modalSaveText, { color: theme.buttonText, fontSize: scaledFont(22, textScale), lineHeight: scaledFont(28, textScale) }]}> 
-                Save Contact
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Close Add Family Contact"
-              accessibilityHint="Close the Add Family Contact modal."
-              onPress={handleCloseContactModal}
-              style={({ pressed }) => [
-                styles.modalCloseButton,
-                { backgroundColor: theme.secondaryButtonBackground, borderColor: theme.secondaryButtonBorder },
-                pressed && styles.buttonPressed,
-              ]}>
-              <Text
-                style={[styles.modalCloseText, { color: theme.secondaryButtonText, fontSize: scaledFont(22, textScale), lineHeight: scaledFont(28, textScale) }]}> 
-                Close / Cancel
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-    </SafeAreaView>
+      <Dialog
+        visible={editing !== null}
+        title={editing === 'new' ? 'Add Someone' : 'Edit Contact'}
+        onRequestClose={closeForm}>
+        <Field
+          label="Name"
+          value={draft.name}
+          onChangeText={(text) => updateDraft('name', text)}
+          placeholder="Sarah Smith"
+          error={errors.name}
+          autoCapitalize="words"
+        />
+        <Field
+          label="Who are they to you?"
+          value={draft.relationship}
+          onChangeText={(text) => updateDraft('relationship', text)}
+          placeholder="Daughter"
+          helper="For example: Son, Sister, Friend."
+          autoCapitalize="words"
+        />
+        <Field
+          label="Phone number"
+          value={draft.phoneNumber}
+          onChangeText={(text) => updateDraft('phoneNumber', text)}
+          placeholder="555 123 4567"
+          error={errors.phoneNumber}
+          keyboardType="phone-pad"
+        />
+        <Button label="Save" icon="check" onPress={handleSave} />
+        <Button label="Cancel" variant="secondary" onPress={closeForm} />
+        {editing !== 'new' ? (
+          <Button label="Delete This Contact" variant="dangerOutline" icon="trash" onPress={askToDelete} />
+        ) : null}
+      </Dialog>
+
+      <ConfirmDialog
+        visible={deleting !== null}
+        title="Delete this contact?"
+        message={`${deleting?.name ?? 'This person'} will be removed from your list. You can add them again later.`}
+        confirmLabel="Yes, Delete"
+        cancelLabel="No, Keep Them"
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleting(null)}
+      />
+
+      <NoticeDialog
+        visible={notice !== null}
+        title={notice?.title ?? ''}
+        message={notice?.message ?? ''}
+        onClose={() => setNotice(null)}
+      />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#F7FAF7',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  content: {
-    flexGrow: 1,
-    width: '100%',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 36,
-    gap: 28,
-  },
-  header: {
-    width: '100%',
-    maxWidth: 560,
-    gap: 14,
-  },
-  titleRow: {
+  identity: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  title: {
-    color: '#12312A',
-    fontSize: 64,
-    fontWeight: '800',
-    lineHeight: 72,
-  },
-  subtitle: {
-    color: '#254D45',
-    fontSize: 26,
-    fontWeight: '600',
-    lineHeight: 34,
-  },
-  addContactButton: {
-    width: '100%',
-    maxWidth: 560,
-    minHeight: 68,
-    borderRadius: 20,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-  },
-  addContactButtonText: {
-    fontWeight: '800',
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(18, 49, 42, 0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  modalCard: {
-    width: '100%',
-    maxWidth: 560,
-    borderRadius: 24,
-    borderWidth: 3,
-    padding: 24,
-    gap: 24,
-  },
-  modalTitle: {
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  modalField: {
-    gap: 8,
-  },
-  modalFieldLabel: {
-    fontWeight: '700',
-  },
-  modalInput: {
-    minHeight: 60,
-    borderWidth: 2,
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  modalSaveButton: {
-    minHeight: 64,
-    borderRadius: 18,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-  },
-  modalSaveText: {
-    fontWeight: '800',
-  },
-  modalCloseButton: {
-    minHeight: 64,
-    borderRadius: 18,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-  },
-  modalCloseText: {
-    fontWeight: '800',
-  },
-  backButton: {
-    minHeight: 72,
-    borderRadius: 20,
-    borderWidth: 3,
-    borderColor: '#0C5F4F',
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 18,
-    shadowColor: '#12312A',
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
-  },
-  backButtonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  backButtonText: {
-    color: '#0A3F35',
-    fontSize: 28,
-    fontWeight: '800',
-    lineHeight: 34,
-  },
-  contacts: {
-    width: '100%',
-    maxWidth: 560,
-    gap: 18,
-  },
-  card: {
-    width: '100%',
-    minHeight: 150,
-    gap: 20,
-    borderRadius: 24,
-    borderWidth: 3,
-    borderColor: '#D5E6DE',
-    backgroundColor: '#FFFFFF',
-    padding: 22,
-    shadowColor: '#12312A',
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
-  },
-  identityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 18,
+    gap: Space.md,
   },
   avatar: {
-    width: 74,
-    height: 74,
-    borderRadius: 37,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#E2F1EA',
-    borderWidth: 3,
-    borderColor: '#0C5F4F',
   },
-  avatarText: {
-    color: '#0A3F35',
-    fontSize: 32,
-    fontWeight: '800',
-    lineHeight: 38,
-  },
-  contactText: {
+  identityText: {
     flex: 1,
-    minWidth: 0,
-    gap: 4,
-  },
-  name: {
-    color: '#12312A',
-    fontSize: 32,
-    fontWeight: '800',
-    lineHeight: 38,
-  },
-  relationship: {
-    color: '#41675F',
-    fontSize: 22,
-    fontWeight: '600',
-    lineHeight: 30,
-  },
-  callButton: {
-    minHeight: 72,
-    borderRadius: 20,
-    backgroundColor: '#0C5F4F',
-    borderWidth: 3,
-    borderColor: '#083D34',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 12,
-    paddingHorizontal: 22,
-    paddingVertical: 18,
-  },
-  pressed: {
-    opacity: 0.84,
-    transform: [{ scale: 0.99 }],
-  },
-  buttonPressed: {
-    opacity: 0.84,
-    transform: [{ scale: 0.99 }],
-  },
-  callButtonText: {
-    color: '#FFFFFF',
-    fontSize: 26,
-    fontWeight: '800',
-    lineHeight: 32,
-  },
-  editButton: {
-    minHeight: 64,
-    borderRadius: 18,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-  },
-  editButtonText: {
-    fontWeight: '800',
-  },
-  deleteButton: {
-    minHeight: 64,
-    borderRadius: 18,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-  },
-  deleteButtonText: {
-    fontWeight: '800',
   },
 });

@@ -1,8 +1,9 @@
 {
-  "name": "bloom2",
+  "name": "bloom",
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
+    "@expo-google-fonts/atkinson-hyperlegible-next": "^0.4.1",
     "@expo/ui": "~57.0.3",
     "@react-native-async-storage/async-storage": "^3.1.1",
     "expo": "~57.0.2",
@@ -34,7 +35,6 @@
   },
   "scripts": {
     "start": "expo start",
-    "reset-project": "node ./scripts/reset-project.js",
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",

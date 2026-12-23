@@ -1,105 +1,118 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
+ * Bloom design tokens.
+ *
+ * Every colour, text size and spacing value in the app comes from this file, so a change
+ * here changes the whole app and screens stay consistent with each other.
  */
-
-import '@/global.css';
-
-import { Platform } from 'react-native';
 
 export const Colors = {
   light: {
-    text: '#12312A',
     background: '#F7F2EA',
-    backgroundElement: '#FCF8F2',
-    backgroundSelected: '#E2F1EA',
-    cardBorder: '#D9E5DE',
-    buttonBackground: '#0C5F4F',
-    buttonBorder: '#083D34',
-    buttonText: '#FFFFFF',
-    primaryButtonBackground: '#0C5F4F',
-    primaryButtonBorder: '#083D34',
-    primaryButtonText: '#FFFFFF',
-    secondaryButtonBackground: '#FCF8F2',
-    secondaryButtonBorder: '#0C5F4F',
-    secondaryButtonText: '#0A3F35',
-    emergencyButtonBackground: '#B42318',
-    emergencyButtonBorder: '#7A1A13',
-    emergencyButtonText: '#FFFFFF',
-    textSecondary: '#516A63',
+    surface: '#FCF8F2',
+    surfaceSelected: '#E2F1EA',
+    border: '#C9D8CF',
+    /** Edges of things you tap or type into. Strong enough to see easily (at least 3:1). */
+    controlBorder: '#667A73',
+    shadow: '#12312A',
+
+    text: '#12312A',
+    textSecondary: '#4A625B',
+
+    primary: '#0C5F4F',
+    primaryBorder: '#083D34',
+    onPrimary: '#FFFFFF',
+
+    onSecondary: '#0A3F35',
+    secondaryBorder: '#0C5F4F',
+
+    danger: '#B42318',
+    dangerBorder: '#7A1A13',
+    onDanger: '#FFFFFF',
+    dangerText: '#B42318',
+
     iconBackground: '#E7F1EA',
-    badgeBackground: '#E6ECE7',
-    badgeText: '#0C5F4F',
   },
   dark: {
-    text: '#F2F2F2',
     background: '#111216',
-    backgroundElement: '#1F242A',
-    backgroundSelected: '#2C323A',
-    cardBorder: '#2E353D',
-    buttonBackground: '#389081',
-    buttonBorder: '#1D5C4F',
-    buttonText: '#FFFFFF',
-    primaryButtonBackground: '#389081',
-    primaryButtonBorder: '#1D5C4F',
-    primaryButtonText: '#FFFFFF',
-    secondaryButtonBackground: '#1F242A',
-    secondaryButtonBorder: '#389081',
-    secondaryButtonText: '#E9F4EF',
-    emergencyButtonBackground: '#D2484A',
-    emergencyButtonBorder: '#8D2124',
-    emergencyButtonText: '#FFFFFF',
+    surface: '#1F242A',
+    surfaceSelected: '#2C3A37',
+    border: '#3A444C',
+    controlBorder: '#7D8890',
+    shadow: '#000000',
+
+    text: '#F2F2F2',
     textSecondary: '#B0B4BA',
+
+    primary: '#2C8072',
+    primaryBorder: '#4FB5A3',
+    onPrimary: '#FFFFFF',
+
+    onSecondary: '#E9F4EF',
+    secondaryBorder: '#4FB5A3',
+
+    danger: '#C93A3C',
+    dangerBorder: '#F08B8D',
+    onDanger: '#FFFFFF',
+    dangerText: '#FF9B9B',
+
     iconBackground: '#283335',
-    badgeBackground: '#3B4A54',
-    badgeText: '#D5E6DE',
   },
 } as const;
 
-export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
-export type AppearanceMode = 'light' | 'dark';
-export type TextSize = 'small' | 'medium' | 'large';
+export type Theme = (typeof Colors)[keyof typeof Colors];
+export type ThemeColor = keyof Theme;
+export type AppearanceMode = keyof typeof Colors;
 
-export const TextSizeScale: Record<TextSize, number> = {
-  small: 0.88,
-  medium: 1,
-  large: 1.16,
-};
+/** In-app text size setting. Multiplies every size in `Type`. */
+export const TextSizes = {
+  standard: { label: 'Standard', scale: 1 },
+  large: { label: 'Large', scale: 1.16 },
+  xlarge: { label: 'Extra Large', scale: 1.32 },
+} as const;
+export type TextSize = keyof typeof TextSizes;
 
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
-});
+/**
+ * Bloom uses Atkinson Hyperlegible Next, a typeface designed by the Braille Institute
+ * so that similar letters and numbers (like 1, l and I) are easy to tell apart.
+ */
+export const FontFamily = {
+  regular: 'AtkinsonHyperlegibleNext_400Regular',
+  medium: 'AtkinsonHyperlegibleNext_500Medium',
+  bold: 'AtkinsonHyperlegibleNext_700Bold',
+} as const;
+export type FontWeightName = keyof typeof FontFamily;
 
-export const Spacing = {
-  half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
+/** The only text styles in the app. Sizes are before the in-app text size setting is applied. */
+export const Type = {
+  hero: { size: 56, line: 62, weight: 'bold' },
+  title: { size: 40, line: 46, weight: 'bold' },
+  heading: { size: 30, line: 36, weight: 'bold' },
+  button: { size: 26, line: 32, weight: 'bold' },
+  body: { size: 24, line: 32, weight: 'regular' },
+  label: { size: 20, line: 26, weight: 'medium' },
+} as const satisfies Record<string, { size: number; line: number; weight: FontWeightName }>;
+export type TextVariant = keyof typeof Type;
+
+/** The most the phone's own text size setting may enlarge Bloom's text. */
+export const MaxSystemFontScale = 1.5;
+
+export const Space = {
+  xs: 4,
+  sm: 8,
+  md: 16,
+  lg: 24,
+  xl: 32,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+export const Radius = {
+  md: 16,
+  lg: 24,
+} as const;
+
+/** Smallest height of anything that can be tapped. */
+export const TouchTarget = {
+  medium: 64,
+  large: 72,
+} as const;
+
+export const ContentWidth = 560;

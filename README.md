@@ -1,56 +1,73 @@
-# Welcome to your Expo app 👋
+# Bloom
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Bloom is a simple, calm app that makes a phone less frightening for older adults.
 
-## Get started
+It started with a family member and with residents at a long-term care home who found
+modern technology confusing. Bloom's job is to do a few important things (call family,
+remember medication, share medical details, get help) with big buttons, plain words and
+no surprises.
 
-1. Install dependencies
+## What it does today
 
-   ```bash
-   npm install
-   ```
+- **Call Family**: one list of people, one tap to call.
+- **Reminders**: things to remember, such as medication or a walk.
+- **Medical Information**: allergies, medications and notes that helpers may need.
+- **Settings**: three text sizes and light or dark colours. Choices are remembered.
+- **Emergency**: a quick way to reach help.
 
-2. Start the app
+Everything is stored on the device. Bloom has no accounts and does not send anything anywhere.
 
-   ```bash
-   npx expo start
-   ```
+## Run it
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+You need [Node.js](https://nodejs.org). Then:
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Press `w` to open it in a browser (narrow the window to phone width), or scan the QR code
+with [Expo Go](https://expo.dev/go) on a phone. Bloom uses Expo SDK 57, so the Expo docs for
+[version 57](https://docs.expo.dev/versions/v57.0.0/) are the ones to read.
 
-### Other setup steps
+Check the code with:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npx tsc --noEmit
+```
 
-## Learn more
+## How the code is organised
 
-To learn more about developing your project with Expo, look at the following resources:
+```
+src/
+  app/          One file per screen (file-based routing with expo-router)
+  components/
+    ui/         Building blocks every screen shares: Screen, Button, Card, Field, Dialog...
+  constants/
+    theme.ts    Every colour, text size and spacing value. Change the look here.
+  context/      Settings (text size, colours), saved between launches
+  hooks/        usePersistentState: useState that is saved on the device
+  lib/          Plain data code for contacts, reminders and the medical profile
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Design rules
 
-## Join the community
+These are the rules every screen follows. They matter more than any single feature.
 
-Join our community of developers creating universal apps.
+1. **One job per screen.** Home has five buttons and no more.
+2. **Words, not just icons.** Every button has a label.
+3. **Back is always in the same place**, at the top left.
+4. **Everything is big.** Nothing tappable is shorter than 64 points.
+5. **Show every choice.** No buttons that cycle through options when tapped.
+6. **Ask before deleting,** and make the safe choice the easy one.
+7. **Never rely on colour alone.** A chosen option also gets a tick and a thicker border.
+8. **Respect the phone's text size setting,** and offer Bloom's own on top.
+9. **No hidden gestures, no timeouts, no jargon.**
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+All text goes through `AppText`, all buttons through `Button`, and all colours and sizes come
+from `src/constants/theme.ts`. If you find yourself typing a colour or a font size into a
+screen, add it to the theme instead.
+
+## Licence
+
+See [LICENSE](LICENSE).
