@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 
+import { AlertsCard } from '@/components/alerts-card';
 import { AppText } from '@/components/ui/app-text';
 import { Card } from '@/components/ui/card';
 import { OptionGroup } from '@/components/ui/option-group';
@@ -43,6 +44,10 @@ export default function SettingsScreen() {
       </StaggeredCard>
 
       <StaggeredCard delay={140}>
+        <AlertsCard showWhenOn />
+      </StaggeredCard>
+
+      <StaggeredCard delay={210}>
         <Card>
           <AppText variant="heading">About Bloom</AppText>
           <AppText color="textSecondary">
