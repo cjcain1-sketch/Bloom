@@ -10,6 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Platform } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/splash-overlay';
+import { RemindersProvider } from '@/context/reminders';
 import { SettingsProvider, useSettings } from '@/context/settings';
 
 SplashScreen.preventAutoHideAsync();
@@ -52,7 +53,9 @@ export default function RootLayout() {
 
   return (
     <SettingsProvider>
-      <RootLayoutContent />
+      <RemindersProvider>
+        <RootLayoutContent />
+      </RemindersProvider>
     </SettingsProvider>
   );
 }

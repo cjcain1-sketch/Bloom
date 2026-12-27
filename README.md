@@ -10,7 +10,10 @@ no surprises.
 ## What it does today
 
 - **Call Family**: one list of people, one tap to call.
-- **Reminders**: things to remember, such as medication or a walk.
+- **Reminders**: pick a time and Bloom alerts at that time every day, even when the app is closed.
+  If a reminder is not marked done, Bloom gently alerts again 20 and 60 minutes later.
+- **Today**: on the home screen, what is due now and what is coming later. A big "I Took It" or
+  "Done" button appears once something is due, and "Undo" is always there.
 - **Medical Information**: allergies, medications and notes that helpers may need.
 - **Settings**: three text sizes and light or dark colours. Choices are remembered.
 - **Emergency**: a quick way to reach help.
@@ -33,8 +36,13 @@ with [Expo Go](https://expo.dev/go) on a phone. Bloom uses Expo SDK 57, so the E
 Check the code with:
 
 ```bash
-npx tsc --noEmit
+npm run typecheck   # types for the app and the tests
+npm test            # unit tests for reminder times, the daily log and the alert planner
 ```
+
+Alerts are local notifications, so they work in Expo Go on a phone but not in the web preview.
+On Android 12 and newer, alerts can arrive a few minutes late unless the phone allows exact alarms
+and battery saving is not limiting Bloom.
 
 ## How the code is organised
 
@@ -45,9 +53,12 @@ src/
     ui/         Building blocks every screen shares: Screen, Button, Card, Field, Dialog...
   constants/
     theme.ts    Every colour, text size and spacing value. Change the look here.
-  context/      Settings (text size, colours), saved between launches
+  context/      Settings (text size, colours) and reminders, saved between launches
   hooks/        usePersistentState: useState that is saved on the device
-  lib/          Plain data code for contacts, reminders and the medical profile
+  lib/          Plain data code for contacts, reminders, the daily log and the medical profile.
+                alert-plan.ts decides which alerts to schedule (pure, tested); alerts.ts hands
+                them to the phone (alerts.web.ts is a stub for the browser).
+tests/          Unit tests (node:test, run with tsx)
 ```
 
 ## Design rules

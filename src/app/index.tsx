@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
 
+import { AlertsCard } from '@/components/alerts-card';
+import { TodayCard } from '@/components/today-card';
 import { Button, type ButtonVariant } from '@/components/ui/button';
 import type { IconName } from '@/components/ui/icon';
 import { Screen } from '@/components/ui/screen';
 import { StaggeredCard } from '@/components/ui/staggered-card';
+import { useReminders } from '@/context/reminders';
 
 type HomeAction = {
   label: string;
@@ -60,6 +63,8 @@ function getGreeting(date: Date) {
 }
 
 export default function HomeScreen() {
+  const { reminders } = useReminders();
+  const hasTimedReminders = reminders.some((reminder) => reminder.hour !== null);
   const now = new Date();
   const dateLabel = now.toLocaleDateString(undefined, {
     weekday: 'long',
@@ -75,6 +80,10 @@ export default function HomeScreen() {
       back={false}
       centered
       hero>
+      {/* Only speak up about alerts when there is something to be alerted about. */}
+      {hasTimedReminders ? <AlertsCard /> : null}
+      <TodayCard />
+
       {actions.map((action, index) => (
         <StaggeredCard key={action.label} delay={index * 70}>
           <Button

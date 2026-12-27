@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   base: {
     borderRadius: Radius.lg,
     borderWidth: 2,
-    paddingHorizontal: Space.lg,
+    paddingHorizontal: Space.md,
     paddingVertical: Space.md,
     justifyContent: 'center',
     shadowOpacity: 0.12,
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Space.md,
+    gap: Space.sm,
   },
   label: {
     flex: 1,

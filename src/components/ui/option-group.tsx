@@ -17,17 +17,28 @@ type OptionGroupProps<T extends string> = {
   options: readonly Option<T>[];
   value: T;
   onChange: (value: T) => void;
+  /** Put the choices side by side instead of in a stack. Only for two short choices. */
+  horizontal?: boolean;
 };
 
 /**
  * A short list of choices with every choice visible at once. The chosen one is shown with
  * a tick and a thicker, filled box, so it never depends on colour alone.
  */
-export function OptionGroup<T extends string>({ label, options, value, onChange }: OptionGroupProps<T>) {
+export function OptionGroup<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  horizontal = false,
+}: OptionGroupProps<T>) {
   const { theme, textScale } = useSettings();
 
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.group}>
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      style={[styles.group, horizontal && styles.horizontal]}>
       {options.map((option) => {
         const selected = option.value === value;
 
@@ -40,6 +51,7 @@ export function OptionGroup<T extends string>({ label, options, value, onChange 
             onPress={() => onChange(option.value)}
             style={({ pressed }) => [
               styles.option,
+              horizontal && styles.optionHorizontal,
               {
                 backgroundColor: selected ? theme.surfaceSelected : theme.surface,
                 borderColor: selected ? theme.primaryBorder : theme.controlBorder,
@@ -61,6 +73,13 @@ export function OptionGroup<T extends string>({ label, options, value, onChange 
 const styles = StyleSheet.create({
   group: {
     gap: Space.sm,
+  },
+  horizontal: {
+    flexDirection: 'row',
+  },
+  optionHorizontal: {
+    flex: 1,
+    justifyContent: 'center',
   },
   option: {
     minHeight: TouchTarget.medium,

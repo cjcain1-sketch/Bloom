@@ -28,6 +28,14 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 92
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#0C5F4F",
+          "defaultChannel": "reminders"
+        }
       ]
     ],
     "experiments": {

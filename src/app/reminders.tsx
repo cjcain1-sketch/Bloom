@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AlertsCard } from '@/components/alerts-card';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -11,31 +12,30 @@ import { Icon } from '@/components/ui/icon';
 import { OptionGroup } from '@/components/ui/option-group';
 import { Screen } from '@/components/ui/screen';
 import { StaggeredCard } from '@/components/ui/staggered-card';
+import { TimePicker } from '@/components/ui/time-picker';
 import { Space } from '@/constants/theme';
+import { useReminders } from '@/context/reminders';
 import { useTheme } from '@/context/settings';
-import { usePersistentState } from '@/hooks/use-persistent-state';
 import {
-  REMINDERS_STORAGE_KEY,
   categoryIcons,
-  createReminderId,
-  parseReminders,
+  describeTime,
   reminderCategories,
   sortReminders,
   type Reminder,
   type ReminderCategory,
+  type ReminderDraft,
 } from '@/lib/reminders';
 
-type Draft = Omit<Reminder, 'id'>;
-type FormErrors = { title?: string; time?: string };
+const DEFAULT_HOUR = 8;
 
-const emptyDraft: Draft = { category: 'Medication', title: '', time: '' };
+const emptyDraft: ReminderDraft = { category: 'Medication', title: '', hour: DEFAULT_HOUR, minute: 0 };
 const categoryOptions = reminderCategories.map((category) => ({ value: category, label: category }));
 
 function ReminderCard({ reminder, onEdit }: { reminder: Reminder; onEdit: () => void }) {
   const theme = useTheme();
 
   return (
-    <Card accessibilityLabel={`${reminder.title}, ${reminder.time}`}>
+    <Card accessibilityLabel={`${reminder.title}, ${describeTime(reminder)}`}>
       <View style={styles.identity}>
         <View
           accessibilityElementsHidden
@@ -45,7 +45,9 @@ function ReminderCard({ reminder, onEdit }: { reminder: Reminder; onEdit: () => 
         </View>
         <View style={styles.identityText}>
           <AppText variant="heading">{reminder.title}</AppText>
-          <AppText color="textSecondary">{reminder.time}</AppText>
+          <AppText color={reminder.hour === null ? 'dangerText' : 'textSecondary'}>
+            {describeTime(reminder)}
+          </AppText>
         </View>
       </View>
 
@@ -62,30 +64,31 @@ function ReminderCard({ reminder, onEdit }: { reminder: Reminder; onEdit: () => 
 }
 
 export default function RemindersScreen() {
-  const {
-    value: reminders,
-    setValue: setReminders,
-    loaded,
-    saveError,
-  } = usePersistentState<Reminder[]>(REMINDERS_STORAGE_KEY, [], { parse: parseReminders });
+  const { reminders, loaded, saveError, addReminder, updateReminder, deleteReminder } = useReminders();
 
   // 'new' while adding, a reminder's id while editing, null when the form is closed.
   const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [draft, setDraft] = useState<ReminderDraft>(emptyDraft);
+  const [titleError, setTitleError] = useState<string | undefined>();
   const [deleting, setDeleting] = useState<Reminder | null>(null);
 
   const sortedReminders = sortReminders(reminders);
 
   const openAdd = () => {
     setDraft(emptyDraft);
-    setErrors({});
+    setTitleError(undefined);
     setEditing('new');
   };
 
   const openEdit = (reminder: Reminder) => {
-    setDraft({ category: reminder.category, title: reminder.title, time: reminder.time });
-    setErrors({});
+    setDraft({
+      category: reminder.category,
+      title: reminder.title,
+      // A reminder with no time yet starts the picker at a sensible morning time.
+      hour: reminder.hour ?? DEFAULT_HOUR,
+      minute: reminder.minute,
+    });
+    setTitleError(undefined);
     setEditing(reminder.id);
   };
 
@@ -93,25 +96,18 @@ export default function RemindersScreen() {
 
   const handleSave = () => {
     const title = draft.title.trim();
-    const time = draft.time.trim();
-    const nextErrors: FormErrors = {};
 
-    if (!title) nextErrors.title = 'Please enter a name for this reminder.';
-    if (!time) nextErrors.time = 'Please enter a time.';
-
-    if (nextErrors.title || nextErrors.time) {
-      setErrors(nextErrors);
+    if (!title) {
+      setTitleError('Please enter a name for this reminder.');
       return;
     }
 
+    const saved = { ...draft, title };
+
     if (editing === 'new') {
-      setReminders((current) => [...current, { id: createReminderId(), category: draft.category, title, time }]);
-    } else {
-      setReminders((current) =>
-        current.map((reminder) =>
-          reminder.id === editing ? { ...reminder, category: draft.category, title, time } : reminder,
-        ),
-      );
+      addReminder(saved);
+    } else if (editing) {
+      updateReminder(editing, saved);
     }
 
     closeForm();
@@ -126,19 +122,19 @@ export default function RemindersScreen() {
   };
 
   const confirmDelete = () => {
-    if (deleting) {
-      setReminders((current) => current.filter((reminder) => reminder.id !== deleting.id));
-    }
+    if (deleting) deleteReminder(deleting.id);
     setDeleting(null);
   };
 
   return (
-    <Screen title="Reminders" subtitle="Things to remember today." icon="calendar">
+    <Screen title="Reminders" subtitle="Things to remember each day." icon="calendar">
       {saveError ? (
         <AppText color="dangerText" accessibilityLiveRegion="polite">
           Bloom could not save your changes. Please try again.
         </AppText>
       ) : null}
+
+      <AlertsCard />
 
       {loaded && sortedReminders.length === 0 ? (
         <EmptyState
@@ -170,25 +166,23 @@ export default function RemindersScreen() {
           value={draft.title}
           onChangeText={(text) => {
             setDraft((current) => ({ ...current, title: text }));
-            setErrors((current) => ({ ...current, title: undefined }));
+            setTitleError(undefined);
           }}
-          placeholder="Take morning medication"
-          error={errors.title}
+          placeholder="Morning medication"
+          error={titleError}
           autoCapitalize="sentences"
         />
-        <Field
-          label="What time?"
-          value={draft.time}
-          onChangeText={(text) => {
-            setDraft((current) => ({ ...current, time: text }));
-            setErrors((current) => ({ ...current, time: undefined }));
-          }}
-          placeholder="8:00 AM"
-          helper="For example: 8:00 AM or 7:30 PM."
-          error={errors.time}
-          autoCapitalize="characters"
-        />
-        <View style={styles.categoryGroup}>
+
+        <View style={styles.group}>
+          <AppText variant="label">What time each day?</AppText>
+          <TimePicker
+            hour={draft.hour ?? DEFAULT_HOUR}
+            minute={draft.minute}
+            onChange={({ hour, minute }) => setDraft((current) => ({ ...current, hour, minute }))}
+          />
+        </View>
+
+        <View style={styles.group}>
           <AppText variant="label">What kind of reminder is it?</AppText>
           <OptionGroup<ReminderCategory>
             label="Kind of reminder"
@@ -197,6 +191,7 @@ export default function RemindersScreen() {
             onChange={(category) => setDraft((current) => ({ ...current, category }))}
           />
         </View>
+
         <Button label="Save" icon="check" onPress={handleSave} />
         <Button label="Cancel" variant="secondary" onPress={closeForm} />
         {editing !== 'new' ? (
@@ -207,7 +202,7 @@ export default function RemindersScreen() {
       <ConfirmDialog
         visible={deleting !== null}
         title="Delete this reminder?"
-        message={`"${deleting?.title ?? 'This reminder'}" will be removed. You can add it again later.`}
+        message={`"${deleting?.title ?? 'This reminder'}" will be removed and you will no longer get alerts for it. You can add it again later.`}
         confirmLabel="Yes, Delete"
         cancelLabel="No, Keep It"
         onConfirm={confirmDelete}
@@ -233,7 +228,7 @@ const styles = StyleSheet.create({
   identityText: {
     flex: 1,
   },
-  categoryGroup: {
+  group: {
     gap: Space.sm,
   },
 });
