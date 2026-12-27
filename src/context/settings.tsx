@@ -1,74 +1,70 @@
-import { createContext, useContext, useMemo, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useMemo, type PropsWithChildren } from 'react';
+import { useColorScheme } from 'react-native';
 
-import { Colors, TextSizeScale, type AppearanceMode, type TextSize } from '@/constants/theme';
+import { Colors, TextSizes, type AppearanceMode, type TextSize, type Theme } from '@/constants/theme';
+import { usePersistentState } from '@/hooks/use-persistent-state';
 
-type SettingsContextType = {
+type StoredSettings = {
   appearance: AppearanceMode;
   textSize: TextSize;
-  appearanceLabel: string;
-  textSizeLabel: string;
-  theme: (typeof Colors.light) | (typeof Colors.dark);
+};
+
+type SettingsContextType = StoredSettings & {
+  theme: Theme;
+  /** Multiplier applied to every text style. */
   textScale: number;
-  cycleAppearance: () => void;
-  cycleTextSize: () => void;
+  setAppearance: (appearance: AppearanceMode) => void;
+  setTextSize: (textSize: TextSize) => void;
 };
 
-const appearanceOrder: AppearanceMode[] = ['light', 'dark'];
-const textSizeOrder: TextSize[] = ['small', 'medium', 'large'];
-
-const labels = {
-  appearance: {
-    light: '☀️ Light Mode',
-    dark: '🌙 Dark Mode',
-  },
-  textSize: {
-    small: 'Small',
-    medium: 'Medium',
-    large: 'Large',
-  },
-};
+const SETTINGS_STORAGE_KEY = '@bloom:settings';
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
 
+function parseSettings(raw: unknown): StoredSettings | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const { appearance, textSize } = raw as Partial<StoredSettings>;
+
+  return {
+    appearance: appearance && appearance in Colors ? appearance : 'light',
+    textSize: textSize && textSize in TextSizes ? textSize : 'large',
+  };
+}
+
 export function SettingsProvider({ children }: PropsWithChildren) {
-  const [appearance, setAppearance] = useState<AppearanceMode>('light');
-  const [textSize, setTextSize] = useState<TextSize>('large');
+  // On first launch, start from the phone's own light/dark setting.
+  const systemScheme = useColorScheme();
 
-  const cycleAppearance = () => {
-    setAppearance((current) => {
-      const nextIndex = (appearanceOrder.indexOf(current) + 1) % appearanceOrder.length;
-      return appearanceOrder[nextIndex];
-    });
-  };
-
-  const cycleTextSize = () => {
-    setTextSize((current) => {
-      const nextIndex = (textSizeOrder.indexOf(current) + 1) % textSizeOrder.length;
-      return textSizeOrder[nextIndex];
-    });
-  };
-
-  const value = useMemo(
-    () => ({
-      appearance,
-      textSize,
-      appearanceLabel: labels.appearance[appearance],
-      textSizeLabel: labels.textSize[textSize],
-      theme: Colors[appearance],
-      textScale: TextSizeScale[textSize],
-      cycleAppearance,
-      cycleTextSize,
-    }),
-    [appearance, textSize],
+  const { value, setValue } = usePersistentState<StoredSettings>(
+    SETTINGS_STORAGE_KEY,
+    { appearance: systemScheme === 'dark' ? 'dark' : 'light', textSize: 'large' },
+    { parse: parseSettings },
   );
 
-  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
+  const contextValue = useMemo<SettingsContextType>(
+    () => ({
+      ...value,
+      theme: Colors[value.appearance],
+      textScale: TextSizes[value.textSize].scale,
+      setAppearance: (appearance) => setValue((current) => ({ ...current, appearance })),
+      setTextSize: (textSize) => setValue((current) => ({ ...current, textSize })),
+    }),
+    [value, setValue],
+  );
+
+  return <SettingsContext.Provider value={contextValue}>{children}</SettingsContext.Provider>;
 }
 
 export function useSettings() {
   const context = useContext(SettingsContext);
+
   if (!context) {
-    throw new Error('useSettings must be used within SettingsProvider');
+    throw new Error('useSettings must be used inside a SettingsProvider.');
   }
+
   return context;
+}
+
+export function useTheme() {
+  return useSettings().theme;
 }

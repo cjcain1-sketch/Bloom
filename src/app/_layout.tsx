@@ -1,8 +1,15 @@
+import {
+  AtkinsonHyperlegibleNext_400Regular,
+  AtkinsonHyperlegibleNext_500Medium,
+  AtkinsonHyperlegibleNext_700Bold,
+  useFonts,
+} from '@expo-google-fonts/atkinson-hyperlegible-next';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { Platform } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { AnimatedSplashOverlay } from '@/components/splash-overlay';
 import { SettingsProvider, useSettings } from '@/context/settings';
 
 SplashScreen.preventAutoHideAsync();
@@ -12,7 +19,12 @@ function RootLayoutContent() {
   const navTheme = appearance === 'dark' ? DarkTheme : DefaultTheme;
 
   return (
-    <ThemeProvider value={{ ...navTheme, colors: { ...navTheme.colors, background: theme.background, text: theme.text } }}>
+    <ThemeProvider
+      value={{
+        ...navTheme,
+        colors: { ...navTheme.colors, background: theme.background, text: theme.text },
+      }}>
+      <StatusBar style={appearance === 'dark' ? 'light' : 'dark'} />
       <AnimatedSplashOverlay />
       <Stack
         screenOptions={{
@@ -26,6 +38,18 @@ function RootLayoutContent() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    AtkinsonHyperlegibleNext_400Regular,
+    AtkinsonHyperlegibleNext_500Medium,
+    AtkinsonHyperlegibleNext_700Bold,
+  });
+
+  // Keep the splash screen up until the fonts are ready. If they fail to load,
+  // carry on with the phone's own font rather than leaving the app stuck.
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
+
   return (
     <SettingsProvider>
       <RootLayoutContent />
