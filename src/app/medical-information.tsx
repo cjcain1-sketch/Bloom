@@ -8,13 +8,8 @@ import { Field } from '@/components/ui/field';
 import { Screen } from '@/components/ui/screen';
 import { StaggeredCard } from '@/components/ui/staggered-card';
 import { Space } from '@/constants/theme';
-import { usePersistentState } from '@/hooks/use-persistent-state';
-import {
-  MEDICAL_PROFILE_STORAGE_KEY,
-  emptyMedicalProfile,
-  parseMedicalProfile,
-  type MedicalProfile,
-} from '@/lib/medical';
+import { useMedicalProfile } from '@/hooks/use-medical-profile';
+import { emptyMedicalProfile, type MedicalProfile } from '@/lib/medical';
 
 type FieldConfig = {
   key: keyof MedicalProfile;
@@ -47,13 +42,7 @@ const fields: FieldConfig[] = [
 ];
 
 export default function MedicalInformationScreen() {
-  const {
-    value: profile,
-    setValue: setProfile,
-    saveError,
-  } = usePersistentState<MedicalProfile>(MEDICAL_PROFILE_STORAGE_KEY, emptyMedicalProfile, {
-    parse: parseMedicalProfile,
-  });
+  const { value: profile, setValue: setProfile, saveError, loadError } = useMedicalProfile();
 
   const [draft, setDraft] = useState<MedicalProfile>(emptyMedicalProfile);
   const [isEditing, setIsEditing] = useState(false);
@@ -82,6 +71,13 @@ export default function MedicalInformationScreen() {
       {saveError ? (
         <AppText color="dangerText" accessibilityLiveRegion="polite">
           Bloom could not save your changes. Please try again.
+        </AppText>
+      ) : null}
+
+      {loadError ? (
+        <AppText color="dangerText" accessibilityLiveRegion="polite">
+          Bloom could not open your saved information, so changes cannot be saved right now. Please close
+          Bloom and open it again.
         </AppText>
       ) : null}
 
@@ -121,7 +117,7 @@ export default function MedicalInformationScreen() {
                   </AppText>
                 </View>
               ))}
-              <Button label="Edit" icon="edit" onPress={startEditing} />
+              <Button label="Edit" icon="edit" onPress={startEditing} disabled={loadError} />
             </>
           )}
         </Card>

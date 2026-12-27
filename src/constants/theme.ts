@@ -113,6 +113,8 @@ export const Radius = {
 export const TouchTarget = {
   medium: 64,
   large: 72,
+  /** Reserved for the one button that matters most: calling emergency services. */
+  xlarge: 88,
 } as const;
 
 export const ContentWidth = 560;

@@ -1,17 +1,18 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 export type Contact = {
   id: string;
   name: string;
   relationship: string;
   phoneNumber: string;
+  /**
+   * File name (not a full path) of the person's photo inside Bloom's own storage.
+   * Only the name is saved because the folder's full path can change when the app updates.
+   */
+  photo?: string;
+  /** Shown on the Emergency screen when true. */
+  emergency: boolean;
 };
 
 export const CONTACTS_STORAGE_KEY = '@bloom:contacts';
-
-/** Where earlier versions of Bloom kept contacts, on two separate screens. */
-const LEGACY_FAMILY_KEY = '@bloom:familyContacts';
-const LEGACY_EMERGENCY_KEY = '@bloom:emergencyContacts';
 
 export function createId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -29,6 +30,16 @@ export function toDialNumber(phoneNumber: string) {
   return phoneNumber.replace(/[^\d+*#]/g, '');
 }
 
+/** A photo name is something like "abc123.jpg": no folders, so it can never point outside Bloom's photo folder. */
+export function isSafePhotoName(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]+\.(jpg|jpeg|png)$/i.test(value);
+}
+
+/** The people to show on the Emergency screen, in the order they are listed. */
+export function emergencyContacts(contacts: Contact[]) {
+  return contacts.filter((contact) => contact.emergency).sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function parseContacts(raw: unknown): Contact[] | undefined {
   if (!Array.isArray(raw)) return undefined;
 
@@ -39,6 +50,8 @@ export function parseContacts(raw: unknown): Contact[] | undefined {
       name: typeof item.name === 'string' ? item.name : '',
       relationship: typeof item.relationship === 'string' ? item.relationship : '',
       phoneNumber: typeof item.phoneNumber === 'string' ? item.phoneNumber : '',
+      ...(isSafePhotoName(item.photo) ? { photo: item.photo } : {}),
+      emergency: item.emergency === true,
     }))
     .filter((contact) => contact.name.trim() !== '');
 }
@@ -46,47 +59,37 @@ export function parseContacts(raw: unknown): Contact[] | undefined {
 /** The made-up people the old Family screen started everyone with. They are not real contacts. */
 const OLD_SAMPLE_NUMBERS = new Set(['555-0101', '555-0102', '555-0103']);
 
-async function readLegacy(key: string, nameField: 'name' | 'fullName'): Promise<Contact[]> {
-  try {
-    const stored = await AsyncStorage.getItem(key);
-    if (!stored) return [];
+/** Turns one of the old saved lists into contacts. The old Emergency screen called the name "fullName". */
+export function parseLegacyContacts(raw: unknown, nameField: 'name' | 'fullName', emergency: boolean): Contact[] {
+  if (!Array.isArray(raw)) return [];
 
-    const raw: unknown = JSON.parse(stored);
-    if (!Array.isArray(raw)) return [];
-
-    return (
-      parseContacts(
-        raw.map((item) =>
-          typeof item === 'object' && item !== null
-            ? { ...item, name: (item as Record<string, unknown>)[nameField] }
-            : item,
-        ),
-      ) ?? []
-    ).filter((contact) => !OLD_SAMPLE_NUMBERS.has(contact.phoneNumber));
-  } catch {
-    return [];
-  }
+  return (
+    parseContacts(
+      raw.map((item) =>
+        typeof item === 'object' && item !== null
+          ? { ...item, name: (item as Record<string, unknown>)[nameField], emergency }
+          : item,
+      ),
+    ) ?? []
+  ).filter((contact) => !OLD_SAMPLE_NUMBERS.has(contact.phoneNumber));
 }
 
-/**
- * Brings over contacts saved by the old Family and Emergency Contacts screens,
- * merging them into one list without duplicates.
- */
-export async function migrateLegacyContacts(): Promise<Contact[] | undefined> {
-  const [family, emergency] = await Promise.all([
-    readLegacy(LEGACY_FAMILY_KEY, 'name'),
-    readLegacy(LEGACY_EMERGENCY_KEY, 'fullName'),
-  ]);
-
-  const seen = new Set<string>();
+/** Merges the old Family and Emergency lists into one list without duplicates. */
+export function mergeLegacyContacts(family: Contact[], emergency: Contact[]): Contact[] {
+  const seen = new Map<string, Contact>();
   const merged: Contact[] = [];
 
   for (const contact of [...family, ...emergency]) {
     const key = toDialNumber(contact.phoneNumber) || contact.id;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const existing = seen.get(key);
+    if (existing) {
+      // The same person on both old lists is still an emergency contact.
+      if (contact.emergency) existing.emergency = true;
+      continue;
+    }
+    seen.set(key, contact);
     merged.push(contact);
   }
 
-  return merged.length > 0 ? merged : undefined;
+  return merged;
 }

@@ -9,16 +9,19 @@ no surprises.
 
 ## What it does today
 
-- **Call Family**: one list of people, one tap to call.
+- **Call Family**: one list of people, one tap to call. Each person can have a photo, and can be
+  marked as someone to call in an emergency.
 - **Reminders**: pick a time and Bloom alerts at that time every day, even when the app is closed.
   If a reminder is not marked done, Bloom gently alerts again 20 and 60 minutes later.
 - **Today**: on the home screen, what is due now and what is coming later. A big "I Took It" or
   "Done" button appears once something is due, and "Undo" is always there.
-- **Medical Information**: allergies, medications and notes that helpers may need.
+- **Medical Information**: allergies, medications and notes that helpers may need. Kept in the
+  phone's encrypted storage (Keychain on iPhone, Keystore on Android).
 - **Settings**: three text sizes and light or dark colours. Choices are remembered.
-- **Emergency**: a quick way to reach help.
+- **Emergency**: a big red "Call 911" button (it asks once before calling), the people marked as
+  emergency contacts, and the medical details a helper would need.
 
-Everything is stored on the device. Bloom has no accounts and does not send anything anywhere.
+Everything is stored on the device. Contact photos are copies kept inside Bloom. Bloom has no accounts and does not send anything anywhere.
 
 ## Run it
 
@@ -40,6 +43,10 @@ npm run typecheck   # types for the app and the tests
 npm test            # unit tests for reminder times, the daily log and the alert planner
 ```
 
+The web preview does not keep contact photos and has no encrypted storage, so use a phone for
+anything real. The emergency number is set in `src/lib/emergency.ts` (911 works in Canada and the
+United States).
+
 Alerts are local notifications, so they work in Expo Go on a phone but not in the web preview.
 On Android 12 and newer, alerts can arrive a few minutes late unless the phone allows exact alarms
 and battery saving is not limiting Bloom.
@@ -56,6 +63,7 @@ src/
   context/      Settings (text size, colours) and reminders, saved between launches
   hooks/        usePersistentState: useState that is saved on the device
   lib/          Plain data code for contacts, reminders, the daily log and the medical profile.
+                medical.ts also holds the safe move from old plain storage to secure storage.
                 alert-plan.ts decides which alerts to schedule (pure, tested); alerts.ts hands
                 them to the phone (alerts.web.ts is a stub for the browser).
 tests/          Unit tests (node:test, run with tsx)

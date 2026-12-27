@@ -36,7 +36,16 @@
           "color": "#0C5F4F",
           "defaultChannel": "reminders"
         }
-      ]
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bloom uses your photos so you can add a picture of a family member.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

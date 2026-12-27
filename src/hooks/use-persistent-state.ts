@@ -1,7 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 
+import type { KeyValueStore } from '@/lib/medical';
+
 type Options<T> = {
+  /** Where to keep the value. Defaults to AsyncStorage; medical details use secure storage. */
+  storage?: Pick<KeyValueStore, 'getItem' | 'setItem'>;
+  /** Runs once before the first read, e.g. to move data out of an older, less safe place. If it throws, saving is switched off. */
+  prepare?: () => Promise<unknown>;
   /** Turns whatever was stored (already JSON-parsed) into a valid value, or undefined if unusable. */
   parse?: (raw: unknown) => T | undefined;
   /** Called when nothing is stored yet, e.g. to bring over data saved by an older version of the app. */
@@ -9,7 +15,7 @@ type Options<T> = {
 };
 
 /**
- * Like useState, but the value is kept in AsyncStorage.
+ * Like useState, but the value is kept on the device (AsyncStorage unless another `storage` is given).
  *
  * - Nothing is written until the stored value has been read, so a slow read can never
  *   be overwritten by the initial value.
@@ -17,6 +23,7 @@ type Options<T> = {
  * - `saveError` turns true if a write fails, so screens can tell the person.
  */
 export function usePersistentState<T>(key: string, initial: T, options: Options<T> = {}) {
+  const storage = options.storage ?? AsyncStorage;
   const [value, setValue] = useState<T>(initial);
   const [loaded, setLoaded] = useState(false);
   const [readFailed, setReadFailed] = useState(false);
@@ -27,7 +34,8 @@ export function usePersistentState<T>(key: string, initial: T, options: Options<
 
     (async () => {
       try {
-        const stored = await AsyncStorage.getItem(key);
+        if (options.prepare) await options.prepare();
+        const stored = await storage.getItem(key);
         let next: T | undefined;
 
         if (stored !== null) {
@@ -61,13 +69,15 @@ export function usePersistentState<T>(key: string, initial: T, options: Options<
   useEffect(() => {
     if (!loaded || readFailed) return;
 
-    AsyncStorage.setItem(key, JSON.stringify(value))
+    storage
+      .setItem(key, JSON.stringify(value))
       .then(() => setSaveError(false))
       .catch((error) => {
         console.warn(`Could not save "${key}":`, error);
         setSaveError(true);
       });
-  }, [key, value, loaded, readFailed]);
+  }, [key, value, loaded, readFailed, storage]);
 
-  return { value, setValue, loaded, saveError };
+  /** True when the saved value could not be read, so the screen can say so instead of showing it as empty. */
+  return { value, setValue, loaded, saveError, loadError: readFailed };
 }
