@@ -7,9 +7,11 @@ import {
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/splash-overlay';
+import { PracticeBanner } from '@/components/practice-banner';
+import { CallsProvider } from '@/context/calls';
 import { RemindersProvider } from '@/context/reminders';
 import { SettingsProvider, useSettings } from '@/context/settings';
 
@@ -27,13 +29,16 @@ function RootLayoutContent() {
       }}>
       <StatusBar style={appearance === 'dark' ? 'light' : 'dark'} />
       <AnimatedSplashOverlay />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          animation: Platform.OS === 'ios' ? 'fade' : 'fade_from_bottom',
-          animationDuration: 220,
-        }}
-      />
+      <View style={{ flex: 1, backgroundColor: theme.background }}>
+        <PracticeBanner />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: Platform.OS === 'ios' ? 'fade' : 'fade_from_bottom',
+            animationDuration: 220,
+          }}
+        />
+      </View>
     </ThemeProvider>
   );
 }
@@ -54,7 +59,9 @@ export default function RootLayout() {
   return (
     <SettingsProvider>
       <RemindersProvider>
-        <RootLayoutContent />
+        <CallsProvider>
+          <RootLayoutContent />
+        </CallsProvider>
       </RemindersProvider>
     </SettingsProvider>
   );

@@ -31,6 +31,10 @@ export const Colors = {
     dangerText: '#B42318',
 
     iconBackground: '#E7F1EA',
+
+    /** The Practice Mode banner. */
+    practiceBackground: '#FFE9A8',
+    practiceText: '#3D2F00',
   },
   dark: {
     background: '#111216',
@@ -56,6 +60,9 @@ export const Colors = {
     dangerText: '#FF9B9B',
 
     iconBackground: '#283335',
+
+    practiceBackground: '#4A3A00',
+    practiceText: '#FFE9A8',
   },
 } as const;
 

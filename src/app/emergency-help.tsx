@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
@@ -10,10 +10,11 @@ import { Dialog, NoticeDialog } from '@/components/ui/dialog';
 import { Screen } from '@/components/ui/screen';
 import { StaggeredCard } from '@/components/ui/staggered-card';
 import { Space } from '@/constants/theme';
+import { useCall } from '@/context/calls';
 import { useTheme } from '@/context/settings';
 import { useMedicalProfile } from '@/hooks/use-medical-profile';
 import { useContacts } from '@/hooks/use-contacts';
-import { emergencyContacts, toDialNumber } from '@/lib/contacts';
+import { emergencyContacts } from '@/lib/contacts';
 import { EMERGENCY_NUMBER } from '@/lib/emergency';
 import { filledMedicalRows } from '@/lib/medical';
 
@@ -41,6 +42,7 @@ export default function EmergencyHelpScreen() {
 
 function EmergencyContent() {
   const theme = useTheme();
+  const placeCall = useCall();
   const { value: contacts, loaded: contactsLoaded } = useContacts();
   const { value: profile, loaded: profileLoaded, loadError } = useMedicalProfile();
 
@@ -51,17 +53,17 @@ function EmergencyContent() {
   const medicalRows = filledMedicalRows(profile);
 
   const startCall = (number: string, who: string) => {
-    Linking.openURL(`tel:${toDialNumber(number)}`).catch(() => {
+    placeCall(number, who, () =>
       setNotice({
         title: 'Could not start the call',
-        message: `Please dial ${who === 'emergency services' ? EMERGENCY_NUMBER : number} on your phone's keypad.`,
-      });
-    });
+        message: `Please dial ${number} on your phone's keypad.`,
+      }),
+    );
   };
 
   const callEmergency = () => {
     setConfirming(false);
-    startCall(EMERGENCY_NUMBER, 'emergency services');
+    startCall(EMERGENCY_NUMBER, `${EMERGENCY_NUMBER}, emergency services,`);
   };
 
   return (

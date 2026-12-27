@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
@@ -12,6 +12,7 @@ import { OptionGroup } from '@/components/ui/option-group';
 import { Screen } from '@/components/ui/screen';
 import { StaggeredCard } from '@/components/ui/staggered-card';
 import { Space } from '@/constants/theme';
+import { useCall } from '@/context/calls';
 import { useContacts } from '@/hooks/use-contacts';
 import {
   createId,
@@ -86,6 +87,7 @@ export default function FamilyScreen() {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [errors, setErrors] = useState<FormErrors>({});
   const [deleting, setDeleting] = useState<Contact | null>(null);
+  const placeCall = useCall();
   const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
   // The photo the contact had when the form opened, so we know which files to tidy up afterwards.
   const [originalPhoto, setOriginalPhoto] = useState<string | undefined>(undefined);
@@ -187,12 +189,12 @@ export default function FamilyScreen() {
   };
 
   const handleCall = (contact: Contact) => {
-    Linking.openURL(`tel:${toDialNumber(contact.phoneNumber)}`).catch(() => {
+    placeCall(contact.phoneNumber, contact.name, () =>
       setNotice({
         title: 'Could not start the call',
         message: 'The phone could not be opened. Please try again.',
-      });
-    });
+      }),
+    );
   };
 
   const askToDelete = () => {

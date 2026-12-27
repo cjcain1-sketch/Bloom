@@ -40,8 +40,21 @@ Check the code with:
 
 ```bash
 npm run typecheck   # types for the app and the tests
-npm test            # unit tests for reminder times, the daily log and the alert planner
+npm test            # unit tests for reminders, contacts, medical storage, practice data and the alert planner
 ```
+
+## Practice Mode
+
+For showing Bloom to residents or anyone else, without real information. Turn it on at the bottom of
+Settings ("Practice Mode, for helpers"). While it is on:
+
+- a banner shows on every screen;
+- Bloom uses its own made-up family, reminders and medical details, kept under separate `practice.`
+  storage keys, so real information is never read, changed or shown;
+- no phone call is ever placed (including 911): a message says what would have happened;
+- "Reset Practice Information" brings back the sample and forgets what was ticked off.
+
+The made-up phone numbers are all in the reserved fictional range 555-0100 to 555-0199.
 
 The web preview does not keep contact photos and has no encrypted storage, so use a phone for
 anything real. The emergency number is set in `src/lib/emergency.ts` (911 works in Canada and the
@@ -60,7 +73,7 @@ src/
     ui/         Building blocks every screen shares: Screen, Button, Card, Field, Dialog...
   constants/
     theme.ts    Every colour, text size and spacing value. Change the look here.
-  context/      Settings (text size, colours) and reminders, saved between launches
+  context/      Settings (text size, colours, Practice Mode), reminders, and the one place calls start from
   hooks/        usePersistentState: useState that is saved on the device
   lib/          Plain data code for contacts, reminders, the daily log and the medical profile.
                 medical.ts also holds the safe move from old plain storage to secure storage.
